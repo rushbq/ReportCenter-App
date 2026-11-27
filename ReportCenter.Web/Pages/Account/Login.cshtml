@@ -34,17 +34,27 @@
         <div class="w-full max-w-[380px] bg-white border border-bdr rounded-xl shadow-sm p-6 sm:p-8">
             <h1 class="text-[20px] font-bold text-txt">@Model.SiteTitle</h1>
 
-            <!-- 自動登入中 -->
-            <div x-show="state === 'checking'" class="mt-6 flex items-center gap-3 text-[14px] text-txt-sec" role="status">
+            <!-- 自動登入中 / 前往統一登入頁 -->
+            <div x-show="state === 'checking' || state === 'redirecting'" class="mt-6 flex items-center gap-3 text-[14px] text-txt-sec" role="status">
                 <svg class="w-5 h-5 animate-spin text-pri" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-20" />
                     <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
                 </svg>
-                正在確認登入狀態…
+                <span x-text="state === 'redirecting' ? '正在前往登入頁…' : '正在確認登入狀態…'">正在確認登入狀態…</span>
             </div>
 
-            <!-- 帳密表單 -->
-            <form x-show="state !== 'checking'" x-cloak method="post" class="mt-5 space-y-4" @@submit.prevent="submit()" novalidate>
+            <!-- 已登出 / 從統一登入頁回來仍無法登入：不自動導走，讓使用者按「重新登入」 -->
+            <div x-show="state === 'loggedOut' || state === 'centralError'" x-cloak class="mt-5 space-y-4">
+                <div x-show="state === 'loggedOut'" class="text-[14px] rounded-md bg-pri-light text-pri px-3 py-2" role="status">您已登出。</div>
+                <div x-show="state === 'centralError'" class="text-[13px] rounded-md bg-bad/10 text-bad px-3 py-2 leading-relaxed" role="alert">
+                    無法完成登入。請確認瀏覽器允許 Cookie，並以 https://…prokits.com.tw 網址開啟本站，再按「重新登入」。
+                </div>
+                <a href="@Model.ReloginUrl"
+                   class="flex items-center justify-center w-full h-11 rounded-md bg-pri hover:bg-pri-hover text-white text-[15px] font-semibold">重新登入</a>
+            </div>
+
+            <!-- 本站帳密表單：只在緊急開關 LocalLoginFallback=true 時使用 -->
+            <form x-show="state === 'form' || state === 'submitting'" x-cloak method="post" class="mt-5 space-y-4" @@submit.prevent="submit()" novalidate>
                 <p class="text-[13px] text-txt-sec leading-relaxed">
                     請輸入公司電腦的帳號密碼。登入後，PKPortal 等內部站台也不用再登入。
                 </p>
@@ -77,6 +87,9 @@
             const apiBaseUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ApiBaseUrl, jsonOpts));
             const returnUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ReturnUrl, jsonOpts));
             const loggedOut = @(Model.LoggedOut ? "true" : "false");
+            // Refresh 失敗時：RedirectToCentral（導向 PKPortal 統一登入頁）／ShowCentralError（從統一登入頁回來仍失敗，防止循環）／ShowLocalForm（緊急開關）
+            const onRefreshFailure = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.OnRefreshFailure.ToString(), jsonOpts));
+            const centralLoginUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CentralLoginRedirectUrl, jsonOpts));
             // 本站在 DataHubApi 登記的 audience：Login、Refresh 都要帶，DataHubApi 才會簽發本站接受的 Token
             const audience = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Audience, jsonOpts));
 
@@ -86,16 +99,26 @@
             }
 
             return {
-                state: 'checking',   // checking → form → submitting
+                state: 'checking',   // checking → redirecting / centralError / loggedOut，或（緊急開關）form → submitting
                 username: '',
                 password: '',
                 error: '',
-                notice: loggedOut ? '您已登出。' : '',
+                notice: '',
 
                 // Alpine 會自動呼叫 init()，不要再加 x-init，否則會送兩次 Refresh
                 async init() {
-                    if (loggedOut || !apiBaseUrl) {
-                        this.showForm();
+                    // 剛登出：不做自動登入，也不自動導走
+                    if (loggedOut) {
+                        if (onRefreshFailure === 'ShowLocalForm') {
+                            this.notice = '您已登出。';
+                            this.showForm();
+                        } else {
+                            this.state = 'loggedOut';
+                        }
+                        return;
+                    }
+                    if (!apiBaseUrl) {
+                        this.onRefreshFailed();
                         return;
                     }
                     // 在 PKPortal 或其他站台登入過時，DataHubApi 的 Refresh Token Cookie 可直接換到新 Token
@@ -113,9 +136,20 @@
                             this.error = '嘗試次數過多，請稍後再試。';
                         }
                     } catch {
-                        // 網路錯誤：改用帳密登入
+                        // 網路錯誤：交給統一登入頁（或緊急開關的帳密表單）處理
                     }
-                    this.showForm();
+                    this.onRefreshFailed();
+                },
+
+                onRefreshFailed() {
+                    if (onRefreshFailure === 'ShowLocalForm') {
+                        this.showForm();
+                    } else if (onRefreshFailure === 'ShowCentralError' || !centralLoginUrl) {
+                        this.state = 'centralError';
+                    } else {
+                        this.state = 'redirecting';
+                        location.replace(centralLoginUrl);
+                    }
                 },
 
                 showForm() {

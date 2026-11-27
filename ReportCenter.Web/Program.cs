@@ -120,7 +120,8 @@ try
         .Bind(builder.Configuration.GetSection(DataHubAuthSettings.SectionName))
         .Validate(s => builder.Environment.IsDevelopment() || s.IsValidForProduction(),
             "DataHubAuth 設定錯誤：ApiBaseUrl 必須是 https 網址，PublicKeyPem 必須是 DataHubApi 的 RSA 公鑰，" +
-            "SessionApiKey（站台機密檔）不可空白")
+            "SessionApiKey（站台機密檔）不可空白；" +
+            "LocalLoginFallback=false 時 CentralLoginUrl 必須是 https 網址、SiteOrigin 必須是 https origin（不含路徑）")
         .ValidateOnStart();
     builder.Services.AddSingleton<IDataHubTokenValidator, DataHubTokenValidator>();
     builder.Services.AddSingleton(TimeProvider.System);
