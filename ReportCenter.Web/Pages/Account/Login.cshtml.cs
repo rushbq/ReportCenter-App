@@ -19,22 +19,31 @@ namespace ReportCenter.Web.Pages.Account;
 public class LoginModel : PageModel
 {
     private readonly IDataHubTokenValidator _validator;
+    private readonly TimeProvider _time;
+    private readonly int _sessionCheckMinutes;
     private readonly ILogger<LoginModel> _logger;
 
     public LoginModel(
         IDataHubTokenValidator validator,
         IOptions<DataHubAuthSettings> authSettings,
         IOptions<SiteSettings> siteSettings,
+        TimeProvider time,
         ILogger<LoginModel> logger)
     {
         _validator = validator;
+        _time = time;
+        _sessionCheckMinutes = authSettings.Value.SessionCheckMinutes;
         _logger = logger;
         ApiBaseUrl = authSettings.Value.ApiBaseUrl;
+        Audience = authSettings.Value.Audience;
         SiteTitle = siteSettings.Value.Title;
     }
 
     /// <summary>DataHubApi 的 API 根網址 (前端呼叫 Login / Refresh 用)</summary>
     public string ApiBaseUrl { get; }
+
+    /// <summary>本站在 DataHubApi 登記的 audience (前端呼叫 Login / Refresh 時帶上)</summary>
+    public string Audience { get; }
 
     /// <summary>站台名稱</summary>
     public string SiteTitle { get; }
@@ -59,8 +68,8 @@ public class LoginModel : PageModel
     /// <summary>以 DataHubApi 發出的 JWT 登入本站</summary>
     public async Task<IActionResult> OnPostSignInAsync([FromForm] string? token, [FromForm] string? returnUrl)
     {
-        var account = await _validator.ValidateAsync(token);
-        if (account == null)
+        var info = await _validator.ValidateAsync(token);
+        if (info == null)
         {
             return new JsonResult(new { success = false, message = "登入憑證無效，請重新登入" })
             {
@@ -68,15 +77,18 @@ public class LoginModel : PageModel
             };
         }
 
+        // sid 供 OnValidatePrincipal 定期向 DataHubApi 確認登入是否仍有效；剛拿到 JWT 等於剛確認過
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.Name, account)],
+            [new Claim(ClaimTypes.Name, info.Account), new Claim(SessionPrincipalValidator.SidClaim, info.Sid)],
             CookieAuthenticationDefaults.AuthenticationScheme);
+        var properties = new AuthenticationProperties { IsPersistent = true };
+        SessionPrincipalValidator.ScheduleNextCheck(properties, _time.GetUtcNow().AddMinutes(_sessionCheckMinutes));
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity),
-            new AuthenticationProperties { IsPersistent = true });
+            properties);
 
-        _logger.LogInformation("使用者 {Account} 登入報表中心", account);
+        _logger.LogInformation("使用者 {Account} 登入報表中心", info.Account);
         return new JsonResult(new { success = true, redirect = SafeReturnUrl(returnUrl) });
     }
 

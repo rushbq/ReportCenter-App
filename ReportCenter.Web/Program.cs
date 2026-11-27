@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 using ReportCenter.Web.Middleware;
 using ReportCenter.Web.Models.Settings;
 using ReportCenter.Web.Repositories;
@@ -118,9 +119,24 @@ try
     builder.Services.AddOptions<DataHubAuthSettings>()
         .Bind(builder.Configuration.GetSection(DataHubAuthSettings.SectionName))
         .Validate(s => builder.Environment.IsDevelopment() || s.IsValidForProduction(),
-            "DataHubAuth 設定錯誤：ApiBaseUrl 必須是 https 網址，PublicKeyPem 必須是 DataHubApi 的 RSA 公鑰")
+            "DataHubAuth 設定錯誤：ApiBaseUrl 必須是 https 網址，PublicKeyPem 必須是 DataHubApi 的 RSA 公鑰，" +
+            "SessionApiKey（站台機密檔）不可空白")
         .ValidateOnStart();
     builder.Services.AddSingleton<IDataHubTokenValidator, DataHubTokenValidator>();
+    builder.Services.AddSingleton(TimeProvider.System);
+
+    // 伺服器端登入確認：Cookie 驗證時每 SessionCheckMinutes 分鐘向 DataHubApi 確認 sid 是否仍有效
+    builder.Services.AddHttpClient<IDataHubSessionValidator, DataHubSessionValidator>((sp, http) =>
+    {
+        var auth = sp.GetRequiredService<IOptions<DataHubAuthSettings>>().Value;
+        if (Uri.TryCreate(auth.ApiBaseUrl.TrimEnd('/') + "/", UriKind.Absolute, out var baseUri))
+            http.BaseAddress = baseUri;
+        if (!string.IsNullOrWhiteSpace(auth.SessionApiKey))
+            http.DefaultRequestHeaders.Add("X-Api-Key", auth.SessionApiKey);
+        // 每個請求都可能等這一次確認，逾時要短；逾時即 fail-open
+        http.Timeout = TimeSpan.FromSeconds(3);
+    });
+    builder.Services.AddScoped<SessionPrincipalValidator>();
 
     var cookieHours = builder.Configuration.GetValue($"{DataHubAuthSettings.SectionName}:CookieHours", 8);
     builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -136,6 +152,9 @@ try
             options.ExpireTimeSpan = TimeSpan.FromHours(cookieHours);
             options.SlidingExpiration = true;
             options.LoginPath = "/Account/Login";
+            // 定期向 DataHubApi 確認登入未被撤銷；沒有 sid 的舊 Cookie 視為無效 (登入頁會用 Refresh 自動登回)
+            options.Events.OnValidatePrincipal = ctx =>
+                ctx.HttpContext.RequestServices.GetRequiredService<SessionPrincipalValidator>().ValidateAsync(ctx);
             // 只有一般換頁才轉到登入頁；fetch / sendBeacon 等請求回 401，由前端重新整理頁面走自動登入
             options.Events.OnRedirectToLogin = ctx =>
             {

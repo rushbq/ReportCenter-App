@@ -77,6 +77,8 @@
             const apiBaseUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ApiBaseUrl, jsonOpts));
             const returnUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ReturnUrl, jsonOpts));
             const loggedOut = @(Model.LoggedOut ? "true" : "false");
+            // 本站在 DataHubApi 登記的 audience：Login、Refresh 都要帶，DataHubApi 才會簽發本站接受的 Token
+            const audience = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Audience, jsonOpts));
 
             // DataHubApi 回應格式：{ statusCode, message, data: { token, expiresAt } }
             async function readJson(res) {
@@ -98,7 +100,12 @@
                     }
                     // 在 PKPortal 或其他站台登入過時，DataHubApi 的 Refresh Token Cookie 可直接換到新 Token
                     try {
-                        const res = await fetch(apiBaseUrl + '/Auth/Refresh', { method: 'POST', credentials: 'include' });
+                        const res = await fetch(apiBaseUrl + '/Auth/Refresh', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ audience })
+                        });
                         if (res.ok) {
                             const body = await readJson(res);
                             if (body?.data?.token && await this.signIn(body.data.token)) return;
@@ -133,7 +140,7 @@
                             method: 'POST',
                             credentials: 'include',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ username: this.username.trim(), password: this.password })
+                            body: JSON.stringify({ username: this.username.trim(), password: this.password, audience })
                         });
                         const body = await readJson(res);
                         if (res.ok && body?.data?.token) {

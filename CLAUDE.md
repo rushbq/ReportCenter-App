@@ -28,7 +28,7 @@ cd ReportCenter.Web && dotnet run    # http://localhost:5276
 cd ReportCenter.Web && dotnet build
 ```
 
-Development 環境首頁戰情固定用 Mock Repository、身分由 `DevWindowsAuthMiddleware` 讀 `appsettings.Development.json` 的 `MockWindowsAuth` 模擬（`UserName` 留空即改走真正的登入頁，見 `docs/05` §1.5）；目前沒有自動化測試專案。
+Development 環境首頁戰情固定用 Mock Repository、身分由 `DevWindowsAuthMiddleware` 讀 `appsettings.Development.json` 的 `MockWindowsAuth` 模擬（`UserName` 留空即改走真正的登入頁，見 `docs/05` §1.5）；單元測試在 `ReportCenter.Tests`（`dotnet test ReportCenter-App.sln`，目前只涵蓋登入相關邏輯）。
 
 ## 開發規範
 
@@ -49,6 +49,7 @@ Development 環境首頁戰情固定用 Mock Repository、身分由 `DevWindowsA
 ## 身分、權限與公司別
 
 - 登入：DataHubApi JWT（RS256，與 PKPortal 共用）換本站 Cookie `rc_auth`，**不使用 Windows 驗證**；規格見 `docs/內部站台登入規格.md`。全站 FallbackPolicy 須登入，新增免登入頁面必須明確加 `[AllowAnonymous]`
+- Cookie 帶 DataHubApi 的 `sid`，`OnValidatePrincipal`（`SessionPrincipalValidator`）每 5 分鐘向 DataHubApi 確認，失效即登出、連不上則 fail-open；`DataHubAuth:SessionApiKey` 只放站台機密檔
 - 未登入的 fetch / sendBeacon 回 401（不轉址），由 `site.js` 的 fetch 包裝函式重新整理頁面；新增 AJAX 不要自行處理轉址
 - 未通過驗證時 `GetCurrentUser()` 回傳空使用者 (Id = "")：非管理員、無任何權限。**不可退回固定的 Mock 使用者**
 - 所有 `Pages/Admin/*` 繼承 `AdminPageModel`（GET 顯示權限不足、POST 回 403 JSON）。新增管理頁務必繼承它

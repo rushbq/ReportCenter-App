@@ -7,5 +7,9 @@
     "ReportCenter": "Server=YOUR_DB_SERVER;Database=ReportCenter;Integrated Security=True;TrustServerCertificate=True;Encrypt=True;"
   },
 
-  "AdminUsers": [ "10308", "10255" ]
+  "AdminUsers": [ "10308", "10255" ],
+
+  "DataHubAuth": {
+    "SessionApiKey": "與 DataHubApi 機密檔 ApiKeys:REPORTCENTER 相同的金鑰"
+  }
 }
