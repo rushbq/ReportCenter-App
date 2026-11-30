@@ -7,6 +7,12 @@
     "PKSYS": "Server=YOUR_DB_SERVER;Database=PKSYS;Integrated Security=True;TrustServerCertificate=True;Encrypt=True;"
   },
 
+  "DataHubAuth": {
+    "ApiBaseUrl": "https://datahubapi.prokits.com.tw/api",
+    "PublicKeyPem": "DataHubApi 該環境的公鑰",
+    "CentralLoginUrl": "https://portal.prokits.com.tw/login.html"
+  },
+
   "Seq": {
     "ServerUrl": "",
     "ApiKey": ""
