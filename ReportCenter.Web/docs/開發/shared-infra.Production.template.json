@@ -13,8 +13,16 @@
     "CentralLoginUrl": "https://portal.prokits.com.tw/login.html"
   },
 
-  "Seq": {
-    "ServerUrl": "",
-    "ApiKey": ""
+  "Serilog": {
+    "WriteTo": [
+      {
+        "Name": "Seq",
+        "Args": {
+          "serverUrl": "",
+          "apiKey": "",
+          "restrictedToMinimumLevel": "Information"
+        }
+      }
+    ]
   }
 }

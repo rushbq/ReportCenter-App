@@ -42,7 +42,7 @@ try
     {
         var env = context.HostingEnvironment;
 
-        // 共用基底：最低等級、Enricher、屬性
+        // 共用基底：最低等級、Enricher、屬性，以及遠端 sink（Seq 由 shared-infra 的 Serilog:WriteTo 提供，不要再加 WriteTo.Seq，否則每筆日誌會寫兩次）
         cfg.ReadFrom.Configuration(context.Configuration)
            .ReadFrom.Services(services)
            .Enrich.FromLogContext()
@@ -64,7 +64,7 @@ try
         }
         else
         {
-            // Staging / Production：File + Seq
+            // Staging / Production：File（Seq 由設定檔提供）
             cfg.MinimumLevel.Information()
                .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
                .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
@@ -82,16 +82,6 @@ try
                     "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] " +
                     "TraceId={TraceId} User={UserName} " +
                     "{Message:lj}{NewLine}{Exception}");
-
-            // Seq Sink (選配：有設定才啟用)
-            var seqUrl = context.Configuration["Seq:ServerUrl"];
-            var seqKey = context.Configuration["Seq:ApiKey"];
-            if (!string.IsNullOrWhiteSpace(seqUrl))
-            {
-                cfg.WriteTo.Seq(seqUrl,
-                    apiKey: string.IsNullOrWhiteSpace(seqKey) ? null : seqKey,
-                    restrictedToMinimumLevel: LogEventLevel.Information);
-            }
         }
     });
 
