@@ -23,10 +23,18 @@ try
 
     // ── 外部設定檔 (正式環境透過 IIS web.config 環境變數指定路徑) ──
     // 載入順序：共用基礎設定 → 站台專用設定 (後者覆蓋前者)
+    // 有 SECRETS_FOLDER 時依環境名稱組出檔名；沒有時沿用舊的 SHARED_INFRA_PATH / RC_CONFIG_PATH
+    var secretFiles = new List<string>();
     if (!builder.Environment.IsDevelopment())
     {
-        LoadExternalConfig(builder.Configuration, "SHARED_INFRA_PATH", "共用機密設定檔");
-        LoadExternalConfig(builder.Configuration, "RC_CONFIG_PATH", "站台機密設定檔");
+        var secretsFolder = Environment.GetEnvironmentVariable("SECRETS_FOLDER");
+        var envName = builder.Environment.EnvironmentName;
+        var useFolder = !string.IsNullOrWhiteSpace(secretsFolder);
+
+        LoadExternalConfig(builder.Configuration, secretFiles, "共用機密設定檔",
+            useFolder ? Path.Combine(secretsFolder!, $"shared-infra.{envName}.json") : Environment.GetEnvironmentVariable("SHARED_INFRA_PATH"));
+        LoadExternalConfig(builder.Configuration, secretFiles, "站台機密設定檔",
+            useFolder ? Path.Combine(secretsFolder!, $"reportWebApp-Site.{envName}.json") : Environment.GetEnvironmentVariable("RC_CONFIG_PATH"));
     }
 
     // ── Serilog 主設定 ───────────────────────────────────────
@@ -276,7 +284,7 @@ try
             throw new InvalidOperationException("缺少 DataProtection:KeysPath 設定，應用程式集區回收後所有人都會被登出。");
     }
 
-    Log.Information("ReportCenter.Web 啟動完成 [{Environment}]", app.Environment.EnvironmentName);
+    Log.Information("ReportCenter.Web 啟動完成 [{Environment}]，機密設定檔 {SecretFiles}", app.Environment.EnvironmentName, secretFiles);
     app.Run();
 }
 catch (Exception ex)
@@ -291,15 +299,15 @@ finally
 // ── Helper ───────────────────────────────────────────────────
 
 /// <summary>載入外部 JSON 設定檔，檔案不存在時拋出明確例外。</summary>
-static void LoadExternalConfig(ConfigurationManager config, string envVarName, string label)
+static void LoadExternalConfig(ConfigurationManager config, List<string> loadedFiles, string label, string? path)
 {
-    var path = Environment.GetEnvironmentVariable(envVarName);
     if (string.IsNullOrEmpty(path)) return;
 
     if (!File.Exists(path))
-        throw new FileNotFoundException($"{label}不存在: {path} (環境變數 {envVarName})");
+        throw new FileNotFoundException($"{label}不存在: {path} (請確認 web.config 的 SECRETS_FOLDER 或 SHARED_INFRA_PATH / RC_CONFIG_PATH)");
 
     config.AddJsonFile(path, optional: false, reloadOnChange: false);
+    loadedFiles.Add(path);
 }
 
 /// <summary>
