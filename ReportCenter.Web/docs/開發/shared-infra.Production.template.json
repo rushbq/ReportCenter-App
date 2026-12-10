@@ -14,15 +14,7 @@
   },
 
   "Serilog": {
-    "WriteTo": [
-      {
-        "Name": "Seq",
-        "Args": {
-          "serverUrl": "",
-          "apiKey": "",
-          "restrictedToMinimumLevel": "Information"
-        }
-      }
-    ]
+    "_comment": "只放 Seq API Key；網址 Serilog:SeqUrl 預設在各站 appsettings.json，Seq sink 由各站 Program.cs 加上",
+    "ApiKey": ""
   }
 }
