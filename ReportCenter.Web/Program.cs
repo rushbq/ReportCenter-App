@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
+using ReportCenter.Web.Helpers;
 using ReportCenter.Web.Middleware;
 using ReportCenter.Web.Models.Settings;
 using ReportCenter.Web.Repositories;
@@ -42,7 +43,7 @@ try
     {
         var env = context.HostingEnvironment;
 
-        // 共用基底：最低等級、Enricher、屬性，以及遠端 sink（Seq 由 shared-infra 的 Serilog:WriteTo 提供，不要再加 WriteTo.Seq，否則每筆日誌會寫兩次）
+        // 共用基底：最低等級、Enricher、屬性
         cfg.ReadFrom.Configuration(context.Configuration)
            .ReadFrom.Services(services)
            .Enrich.FromLogContext()
@@ -64,7 +65,7 @@ try
         }
         else
         {
-            // Staging / Production：File（Seq 由設定檔提供）
+            // Staging / Production：File + Seq
             cfg.MinimumLevel.Information()
                .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
                .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
@@ -82,6 +83,13 @@ try
                     "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] " +
                     "TraceId={TraceId} User={UserName} " +
                     "{Message:lj}{NewLine}{Exception}");
+
+            // Seq：shared-infra 只放 Serilog:ApiKey，網址用 Serilog:SeqUrl（appsettings.json 有預設值），由這裡加上。
+            // 過渡期 shared-infra 若還有舊的 Serilog:WriteTo Seq，上面 ReadFrom.Configuration 已經加了，這裡不再加（否則每筆寫兩次）。
+            if (SeqConfig.GetSource(context.Configuration) == SeqSource.ApiKey)
+            {
+                cfg.WriteTo.Seq(context.Configuration["Serilog:SeqUrl"]!, apiKey: context.Configuration["Serilog:ApiKey"]);
+            }
         }
     });
 
@@ -275,6 +283,13 @@ try
     }
 
     Log.Information("ReportCenter.Web 啟動完成 [{Environment}]，機密設定檔 {SecretFiles}", app.Environment.EnvironmentName, secretFiles);
+    if (!app.Environment.IsDevelopment())
+    {
+        var seqSource = SeqConfig.GetSource(app.Configuration);
+        Log.Information("Seq 設定來源 {SeqSource}", seqSource);
+        if (seqSource == SeqSource.None)
+            Log.Warning("未設定 Seq（沒有 Serilog:WriteTo 的 Seq，也沒有 Serilog:ApiKey／Serilog:SeqUrl），日誌只寫入本機檔案");
+    }
     app.Run();
 }
 catch (Exception ex)
