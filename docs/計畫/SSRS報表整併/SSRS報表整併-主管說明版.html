@@ -169,9 +169,9 @@ footer { font-size: 13px; color: var(--muted); }
 
     <section id="key">
       <div class="summary">
-        <p><strong>結論：可行。</strong>報表改在報表中心內直接選條件、看結果、匯出 PDF／Excel，不再跳到舊報表站。<strong>3 月上線，觀察 2 週後舊報表站整站關閉。</strong></p>
-        <p>已實際測試：報表中心可以直接向報表伺服器（SSRS）取得網頁、PDF、Excel 三種結果，每次 2～5 秒。</p>
-        <p>使用者感受：點報表不必再登入；條件畫面換成報表中心的樣式，報表內容與匯出檔不變。</p>
+        <p><strong>結論：可行。</strong>報表改在報表中心內直接選條件、看結果、匯出 Excel，不再跳到舊報表站。<strong>3 月上線，觀察 2 週後舊報表站整站關閉。</strong></p>
+        <p>已用一支報表實際測試：不經過舊報表站，直接向報表伺服器（SSRS）取得網頁與 Excel，每次約 2 秒。開工前會再從報表中心的正式主機測一次連線。</p>
+        <p>使用者感受：點報表不必再登入；條件畫面換成報表中心的樣式，報表內容與匯出的 Excel 不變。</p>
       </div>
     </section>
 
@@ -234,7 +234,7 @@ footer { font-size: 13px; color: var(--muted); }
                 <text class="t" x="24" y="76">報表中心</text>
                 <text class="sub" x="24" y="100">・選條件</text>
                 <text class="sub" x="24" y="122">・網頁顯示結果</text>
-                <text class="sub" x="24" y="144">・匯出 PDF／Excel</text>
+                <text class="sub" x="24" y="144">・匯出 Excel</text>
                 <rect class="bx-ok" x="380" y="80" width="130" height="56" rx="6"/>
                 <text class="t" x="392" y="104">報表伺服器</text>
                 <text class="sub" x="392" y="123">SSRS 2008 R2</text>
@@ -280,10 +280,10 @@ footer { font-size: 13px; color: var(--muted); }
 
             <rect class="bx" x="20" y="235" width="320" height="50" rx="6"/>
             <text class="t" x="36" y="257">向報表伺服器取報表</text>
-            <text class="sub" x="36" y="275">網頁約 2～3 秒，PDF 約 5 秒</text>
+            <text class="sub" x="36" y="275">網頁、Excel 都約 2 秒</text>
 
             <rect class="bx-ok" x="20" y="300" width="320" height="40" rx="6"/>
-            <text class="t" x="36" y="325">顯示在頁面上，或下載 PDF／Excel</text>
+            <text class="t" x="36" y="325">顯示在頁面上，或下載 Excel</text>
 
             <path class="ln" d="M180,60 L180,81" marker-end="url(#am3)"/>
             <path class="ln" d="M180,135 L180,156" marker-end="url(#am3)"/>
@@ -307,7 +307,7 @@ footer { font-size: 13px; color: var(--muted); }
             <tr><td>報表伺服器（SSRS）</td><td>報表本身不改，沿用現有的唯讀帳號。</td><td>—</td></tr>
             <tr><td>舊報表站（PKReport）</td><td>觀察 2 週後關站，舊網址導回報表中心。</td><td>—</td></tr>
             <tr><td>帳號密碼</td><td>舊站設定檔裡有多組未加密的資料庫與服務帳號密碼，關站時一併更換。</td><td>DBA</td></tr>
-            <tr><td>使用者</td><td>入口不變，一樣從報表中心點報表。要列印時下載 PDF 再印。</td><td>各部門窗口抽測</td></tr>
+            <tr><td>使用者</td><td>入口不變，一樣從報表中心點報表。每支報表都可以匯出 Excel，不再提供 PDF 匯出與列印。</td><td>各部門窗口抽測</td></tr>
           </tbody>
         </table>
       </div>
@@ -330,7 +330,7 @@ footer { font-size: 13px; color: var(--muted); }
         <table>
           <thead><tr><th>風險</th><th>可能影響</th><th>怎麼預防／退回</th></tr></thead>
           <tbody>
-            <tr><td>新舊結果不一致</td><td>報表數字和以前不同</td><td>上線前逐支比對；有問題的那支先連回舊站，修正後再切換</td></tr>
+            <tr><td>新舊結果不一致</td><td>報表數字和以前不同</td><td>上線前每種條件組合挑一支比對；上線後有問題的那支先連回舊站，修正後再切換</td></tr>
             <tr><td>有人用書籤開舊站</td><td>關站後打不開</td><td>觀察期從舊站紀錄找出這些人；關站後舊網址自動導回報表中心</td></tr>
             <tr><td>報表伺服器連線未加密</td><td>報表內容在公司內部網路傳輸時未加密</td><td>與現況相同，已決定維持；登入用的帳號密碼不會被看到</td></tr>
           </tbody>
